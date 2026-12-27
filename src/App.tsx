@@ -19,6 +19,8 @@ type ChildProfile = {
   stars_total: number;
   unlocked_avatars: string[];
   unlocked_game_modes: string[];
+  garden_coins: number;
+  garden_items: string[];
 };
 
 type ReviewRecord = {
@@ -33,6 +35,15 @@ type Question = {
   item: CurriculumItem;
   game: GameId;
   options: CurriculumItem[];
+};
+type GardenResource = {
+  id: string;
+  name: string;
+  emoji: string;
+  area: "garden" | "farm";
+  cost: number;
+  requiredChallenges: number;
+  description: string;
 };
 type RecognitionEvent = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
 type RecognitionErrorEvent = { error?: string };
@@ -69,6 +80,22 @@ const gamesByStage: GameId[][] = [
   ["build", "pots", "copycat", "memory", "say"],
 ];
 
+const farmUnlockChallenges = 5;
+const gardenResources: GardenResource[] = [
+  { id: "sunflower", name: "Sunflower seeds", emoji: "🌻", area: "garden", cost: 3, requiredChallenges: 1, description: "Bright flowers for your first garden bed." },
+  { id: "berry_bush", name: "Berry bush", emoji: "🫐", area: "garden", cost: 6, requiredChallenges: 2, description: "A sweet little bush for your growing garden." },
+  { id: "apple_tree", name: "Apple tree", emoji: "🍎", area: "garden", cost: 9, requiredChallenges: 3, description: "A tree that will make your garden feel like home." },
+  { id: "pumpkin", name: "Pumpkin seeds", emoji: "🎃", area: "farm", cost: 8, requiredChallenges: farmUnlockChallenges, description: "Plant your first crop on the new farm." },
+  { id: "wheat", name: "Wheat seeds", emoji: "🌾", area: "farm", cost: 7, requiredChallenges: farmUnlockChallenges, description: "Fill a farm row with golden wheat." },
+];
+
+function getPlotResources(items: string[], area: GardenResource["area"]): GardenResource[] {
+  return items.flatMap((itemId) => {
+    const resource = gardenResources.find((candidate) => candidate.id === itemId);
+    return resource?.area === area ? [resource] : [];
+  });
+}
+
 const mascotPraise = [
   "Garden gnomes are doing a victory dance!",
   "A tiny trumpet just played in my hat!",
@@ -93,6 +120,8 @@ const speakHebrew = (text: string): boolean => {
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;
+  utterance.rate = 0.78;
+  utterance.volume = 1;
   window.speechSynthesis.speak(utterance);
   return true;
 };
@@ -132,6 +161,9 @@ export default function App() {
   const [questionIndex, setQuestionIndex] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState(0);
   const [summaryCorrect, setSummaryCorrect] = useState(0);
+  const [summaryGardenCoins, setSummaryGardenCoins] = useState(0);
+  const [completedChallenges, setCompletedChallenges] = useState(0);
+  const [showSoundHints, setShowSoundHints] = useState(false);
   const [lastAnswerCorrect, setLastAnswerCorrect] = useState<boolean | null>(null);
   const [mascotLine, setMascotLine] = useState("Ready for a little Hebrew adventure?");
   const [summaryStars, setSummaryStars] = useState(0);
@@ -172,6 +204,7 @@ export default function App() {
         setChildren([]);
         setFamilyReviews({});
         setSelectedChild(null);
+        setCompletedChallenges(0);
         setScreen("home");
       } else {
         setScreen("parent");
@@ -344,7 +377,13 @@ export default function App() {
       if (error) throw error;
       const reviewMap: Record<string, ReviewRecord> = {};
       for (const record of data ?? []) reviewMap[record.item_id] = record;
+      const { count, error: challengeError } = await supabase
+        .from("practice_sessions")
+        .select("id", { count: "exact", head: true })
+        .eq("child_id", child.id);
+      if (challengeError) throw challengeError;
       setReviews(reviewMap);
+      setCompletedChallenges(count ?? 0);
       setFamilyReviews((existing) => ({ ...existing, [child.id]: reviewMap }));
       setSelectedChild(child);
       setScreen("child");
@@ -382,6 +421,7 @@ export default function App() {
     setQuestionIndex(0);
     setCorrectAnswers(0);
     setLastAnswerCorrect(null);
+    setShowSoundHints(false);
     setSpeechCheckMessage("");
     setMascotLine("Eight tiny challenges. One very silly mascot. Let's go!");
     setScreen("play");
@@ -401,6 +441,7 @@ export default function App() {
     const totalCorrect = selectedChild.questions_correct_total + correctCount;
     const accuracy = Math.round((totalCorrect / Math.max(1, totalQuestions)) * 100);
     const totalStars = selectedChild.stars_total + earned;
+    const gardenCoinsEarned = 3 + Math.floor(correctCount / 2);
     const previousModes = (selectedChild.unlocked_game_modes ?? [])
       .filter((mode): mode is GameId => mode in gameLabels);
     const unlockedModes = [
@@ -469,6 +510,7 @@ export default function App() {
         stars_total: totalStars,
         unlocked_avatars: unlocked,
         unlocked_game_modes: unlockedModes,
+        garden_coins: selectedChild.garden_coins + gardenCoinsEarned,
       })
       .eq("id", selectedChild.id)
       .select("*")
@@ -482,6 +524,8 @@ export default function App() {
     setChildren((existing) => existing.map((item) => item.id === updatedChild.id ? updatedChild : item));
     setSummaryStars(earned);
     setSummaryCorrect(correctCount);
+    setSummaryGardenCoins(gardenCoinsEarned);
+    setCompletedChallenges((count) => count + 1);
     setStageUnlocked(advanced);
     setNewGameMode(newlyUnlockedMode);
     setScreen("summary");
@@ -586,6 +630,41 @@ export default function App() {
       setChildren((existing) => existing.map((child) => child.id === data.id ? data : child));
     } catch (error: unknown) {
       setErrorMessage(`Couldn't change the avatar: ${getErrorMessage(error)}`);
+    }
+  };
+
+  const buyGardenResource = async (resource: GardenResource) => {
+    if (!supabase || !selectedChild || busy) return;
+    if (completedChallenges < resource.requiredChallenges) {
+      setErrorMessage("Finish more reading challenges to unlock this resource.");
+      return;
+    }
+    if (selectedChild.garden_coins < resource.cost) {
+      setErrorMessage("Finish another reading challenge to earn more garden coins.");
+      return;
+    }
+
+    setBusy(true);
+    setErrorMessage("");
+    try {
+      const { error } = await supabase.rpc("buy_garden_resource", {
+        p_child_id: selectedChild.id,
+        p_resource_id: resource.id,
+      });
+      if (error) throw error;
+
+      const updatedChild = {
+        ...selectedChild,
+        garden_coins: selectedChild.garden_coins - resource.cost,
+        garden_items: [...selectedChild.garden_items, resource.id],
+      };
+      setSelectedChild(updatedChild);
+      setChildren((existing) => existing.map((child) => child.id === updatedChild.id ? updatedChild : child));
+      setNotice(`${resource.name} added to your ${resource.area}!`);
+    } catch (error: unknown) {
+      setErrorMessage(`Couldn't buy that resource: ${getErrorMessage(error)}`);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -734,6 +813,81 @@ export default function App() {
             <p className="eyebrow">Your next garden quest is ready</p>
             <h1>Hi, {selectedChild.name}!</h1>
             <p className="child-subtitle">Today we're visiting <strong>{currentStage.title}</strong>.</p>
+            <section className="garden-journey" aria-labelledby="garden-goal-title">
+              <div className="garden-journey-heading">
+                <div>
+                  <p className="eyebrow">Your big garden goal</p>
+                  <h2 id="garden-goal-title">Grow a garden. Unlock a farm.</h2>
+                  <p>Finish reading challenges to earn coins, then buy seeds and resources to grow your land.</p>
+                </div>
+                <div className="coin-purse" aria-label={`${selectedChild.garden_coins} garden coins`}>
+                  <span aria-hidden="true">🪙</span>
+                  <strong>{selectedChild.garden_coins}</strong>
+                  <small>garden coins</small>
+                </div>
+              </div>
+              <div className="farm-milestone">
+                <div className="milestone-copy">
+                  <strong>{completedChallenges >= farmUnlockChallenges ? "Your farm is open!" : "Next big milestone: your farm"}</strong>
+                  <span>{completedChallenges} of {farmUnlockChallenges} reading challenges complete</span>
+                </div>
+                <div className="progress-line" role="progressbar" aria-label="Farm unlock progress" aria-valuemin={0} aria-valuemax={farmUnlockChallenges} aria-valuenow={Math.min(completedChallenges, farmUnlockChallenges)}>
+                  <span style={{ width: `${Math.min(100, (completedChallenges / farmUnlockChallenges) * 100)}%` }} />
+                </div>
+                <p>{completedChallenges >= farmUnlockChallenges
+                  ? "Amazing work! Farm resources are ready to plant."
+                  : `Complete ${farmUnlockChallenges - completedChallenges} more ${farmUnlockChallenges - completedChallenges === 1 ? "challenge" : "challenges"} to unlock the farm.`}</p>
+              </div>
+              <div className="land-panels">
+                <section className="land-plot">
+                  <h3>🌼 Your garden <span>{getPlotResources(selectedChild.garden_items, "garden").length} planted</span></h3>
+                  <div className="plot-plants">
+                    {getPlotResources(selectedChild.garden_items, "garden").length
+                      ? getPlotResources(selectedChild.garden_items, "garden").map((resource, index) => <span key={`${resource.id}-${index}`} title={resource.name}>{resource.emoji}</span>)
+                      : <p>Your garden is waiting for its first seeds. Finish a challenge to earn coins!</p>}
+                  </div>
+                </section>
+                <section className={`land-plot farm-plot ${completedChallenges < farmUnlockChallenges ? "farm-locked" : ""}`}>
+                  <h3>{completedChallenges >= farmUnlockChallenges ? "🚜 Your farm" : "🔒 Your future farm"} <span>{completedChallenges >= farmUnlockChallenges ? `${getPlotResources(selectedChild.garden_items, "farm").length} planted` : "locked"}</span></h3>
+                  {completedChallenges >= farmUnlockChallenges
+                    ? <div className="plot-plants">
+                      {getPlotResources(selectedChild.garden_items, "farm").length
+                        ? getPlotResources(selectedChild.garden_items, "farm").map((resource, index) => <span key={`${resource.id}-${index}`} title={resource.name}>{resource.emoji}</span>)
+                        : <p>Your farm is ready. Buy crops from the resource stand!</p>}
+                    </div>
+                    : <p className="farm-locked-message">Keep finishing reading challenges. Your bigger growing adventure opens at {farmUnlockChallenges}!</p>}
+                </section>
+              </div>
+              <div className="resource-shop">
+                <div className="resource-shop-heading">
+                  <div><p className="eyebrow">Spend your earned coins</p><h3>Resource stand</h3></div>
+                  <span>Finish a challenge to earn at least 3 garden coins</span>
+                </div>
+                <div className="resource-grid">
+                  {gardenResources.map((resource) => {
+                    const challengesNeeded = Math.max(0, resource.requiredChallenges - completedChallenges);
+                    const coinsNeeded = Math.max(0, resource.cost - selectedChild.garden_coins);
+                    const locked = challengesNeeded > 0;
+                    const canBuy = !locked && coinsNeeded === 0 && !busy;
+                    return (
+                      <article className={`resource-card ${locked ? "resource-locked" : ""}`} key={resource.id}>
+                        <span className="resource-emoji" aria-hidden="true">{resource.emoji}</span>
+                        <strong>{resource.name}</strong>
+                        <p>{resource.description}</p>
+                        <small>{locked
+                          ? `Unlocks after ${resource.requiredChallenges} challenges`
+                          : `${resource.cost} garden coins`}</small>
+                        <button className="button button-light full" onClick={() => void buyGardenResource(resource)} disabled={!canBuy}>
+                          {locked
+                            ? `Complete ${challengesNeeded} more`
+                            : coinsNeeded > 0 ? `Earn ${coinsNeeded} more coins` : `Buy · ${resource.cost} coins`}
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
             <div className="quest-card">
               <span className="quest-sparkle">✨</span>
               <span className="quest-hebrew" lang="he" dir="rtl">{currentStage.items.slice(0, 5).map((item) => item.text).join("　")}</span>
@@ -760,7 +914,10 @@ export default function App() {
             <button className="sound-button" onClick={() => {
               const spoken = speakHebrew(currentQuestion.item.text);
               if (!spoken) setNotice("No Hebrew voice is available yet. Choose the matching tile to keep going.");
-            }} aria-label="Hear the Hebrew prompt">🔊<span>Hear it!</span></button>
+            }} aria-label="Play the Hebrew sound">🔊<span>Play sound</span><small>Tap again to replay</small></button>
+            <button className="sound-hint-toggle" type="button" aria-pressed={showSoundHints} onClick={() => setShowSoundHints((visible) => !visible)}>
+              {showSoundHints ? "Hide sound hints" : "Need help? Show sound hints"}
+            </button>
             <div className={`answer-board answer-${currentQuestion.game}`} dir="rtl" lang="he">
               {currentQuestion.options.map((option) => (
                 <button
@@ -768,9 +925,11 @@ export default function App() {
                   key={option.id}
                   onClick={() => void answerQuestion(option)}
                   disabled={busy || lastAnswerCorrect !== null}
+                  aria-label={`${option.label}: ${option.text}`}
                 >
                   {currentQuestion.game === "picture" && option.emoji && <span className="answer-emoji">{option.emoji}</span>}
                   <span>{currentQuestion.game === "picture" ? option.label : option.text}</span>
+                  {showSoundHints && <small className="answer-sound-hint">{option.label}</small>}
                 </button>
               ))}
             </div>
@@ -789,6 +948,7 @@ export default function App() {
             <h1>Look at you grow, {selectedChild.name}!</h1>
             <p className="lead">You got {summaryCorrect} out of {gameQuestions.length} right. The garden is cheering!</p>
             <div className="reward-card"><span>{selectedChild.avatar}</span><strong>+{summaryStars} stars</strong><span>🔥 {selectedChild.streak} day streak</span></div>
+            <div className="garden-coin-reward">🪙 +{summaryGardenCoins} garden coins for your next garden upgrade!</div>
             {stageUnlocked && <p className="unlocked-note">🌈 You grew into {curriculum[selectedChild.stage].title}! Your next adventure is open.</p>}
             {newGameMode && <p className="unlocked-note">🎮 New game unlocked: {gameLabels[newGameMode]}!</p>}
             <p className="mascot-line">🐸 {mascotLine}</p>
@@ -819,13 +979,13 @@ export default function App() {
 
 function promptFor(game: GameId): string {
   switch (game) {
-    case "hear": return "Listen carefully. Which one did you hear?";
-    case "build": return "Build the sound by choosing the matching piece.";
-    case "pots": return "The silly pots are hungry! Feed the right one.";
-    case "copycat": return "Can you copy the sound our garden bird made?";
-    case "memory": return "Find the matching sound before the frog forgets!";
-    case "say": return "Say it out loud, then show us the matching sound.";
-    case "picture": return "Which picture goes with this Hebrew word?";
+    case "hear": return "Listen to the sound. Tap the one you hear.";
+    case "build": return "Listen, then tap the matching sound.";
+    case "pots": return "Feed the pot with the sound you hear!";
+    case "copycat": return "Listen to the bird. Find the same sound!";
+    case "memory": return "Find the match for the sound you hear.";
+    case "say": return "Say the sound, then tap its match.";
+    case "picture": return "Which picture matches this word?";
   }
 }
 
