@@ -1,7 +1,7 @@
 {
   "name": "Kriah Garden",
   "short_name": "Kriah Garden",
-  "description": "A joyful Hebrew reading adventure for the whole family.",
+  "description": "Grow a farm with Kriah. Read Hebrew to work farm jobs and earn coins for seeds and fields.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fff7e8",

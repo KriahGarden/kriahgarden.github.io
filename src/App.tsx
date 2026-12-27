@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { avatars, curriculum, type CurriculumItem } from "./data/curriculum";
@@ -81,12 +81,22 @@ const gamesByStage: GameId[][] = [
 ];
 
 const farmUnlockChallenges = 5;
+const farmWorkOrders = [
+  { title: "Prepare the soil", emoji: "🪴", success: "The soil is ready for planting!" },
+  { title: "Plant a seed", emoji: "🌱", success: "A new seed is in the ground!" },
+  { title: "Water the rows", emoji: "💧", success: "Your crops got a good drink!" },
+  { title: "Feed the farm animals", emoji: "🐓", success: "The animals are happy and fed!" },
+  { title: "Pull the weeds", emoji: "🌿", success: "Your crops have room to grow!" },
+  { title: "Pick a ripe crop", emoji: "🥕", success: "A fresh crop is ready for market!" },
+  { title: "Pack the harvest", emoji: "🧺", success: "Your basket is full and ready!" },
+  { title: "Take it to market", emoji: "🚚", success: "Farm day done! Your pay is ready!" },
+];
 const gardenResources: GardenResource[] = [
-  { id: "sunflower", name: "Sunflower seeds", emoji: "🌻", area: "garden", cost: 3, requiredChallenges: 1, description: "Bright flowers for your first garden bed." },
-  { id: "berry_bush", name: "Berry bush", emoji: "🫐", area: "garden", cost: 6, requiredChallenges: 2, description: "A sweet little bush for your growing garden." },
-  { id: "apple_tree", name: "Apple tree", emoji: "🍎", area: "garden", cost: 9, requiredChallenges: 3, description: "A tree that will make your garden feel like home." },
-  { id: "pumpkin", name: "Pumpkin seeds", emoji: "🎃", area: "farm", cost: 8, requiredChallenges: farmUnlockChallenges, description: "Plant your first crop on the new farm." },
-  { id: "wheat", name: "Wheat seeds", emoji: "🌾", area: "farm", cost: 7, requiredChallenges: farmUnlockChallenges, description: "Fill a farm row with golden wheat." },
+  { id: "sunflower", name: "Sunflower seeds", emoji: "🌻", area: "garden", cost: 3, requiredChallenges: 1, description: "Bright flowers to bring bees to the farm." },
+  { id: "berry_bush", name: "Berry bush", emoji: "🫐", area: "garden", cost: 6, requiredChallenges: 2, description: "A sweet bush for the edge of your field." },
+  { id: "apple_tree", name: "Apple tree", emoji: "🍎", area: "garden", cost: 9, requiredChallenges: 3, description: "A shady tree for the farmyard." },
+  { id: "pumpkin", name: "Pumpkin seeds", emoji: "🎃", area: "farm", cost: 8, requiredChallenges: farmUnlockChallenges, description: "Plant a bright pumpkin row in your big field." },
+  { id: "wheat", name: "Wheat seeds", emoji: "🌾", area: "farm", cost: 7, requiredChallenges: farmUnlockChallenges, description: "Grow a golden field of wheat." },
 ];
 
 function getPlotResources(items: string[], area: GardenResource["area"]): GardenResource[] {
@@ -97,18 +107,18 @@ function getPlotResources(items: string[], area: GardenResource["area"]): Garden
 }
 
 const mascotPraise = [
-  "Garden gnomes are doing a victory dance!",
-  "A tiny trumpet just played in my hat!",
-  "That answer was so good my socks applauded!",
-  "The parrot says: ba-ba-brilliant!",
-  "The garden carrots are cheering for you!",
+  "The farm animals are doing a happy dance!",
+  "The tractor gave a tiny toot!",
+  "That sound helped your crops grow!",
+  "The farm crew says: ba-ba-brilliant!",
+  "Your harvest is looking great!",
 ];
 
 const mascotEncouragement = [
-  "Oopsie-daisy! Let's try another one.",
-  "That one was a sneaky pickle. Keep going!",
-  "No worries! Even my hat gets it wrong sometimes.",
-  "The answer hopped away. We'll catch the next one!",
+  "Not that sound yet. Listen again and try!",
+  "No coins lost. This farm job is still waiting!",
+  "Let's hear the sound one more time.",
+  "The seed is waiting for the right sound!",
 ];
 
 const speakHebrew = (text: string): boolean => {
@@ -160,8 +170,9 @@ export default function App() {
   const [gameQuestions, setGameQuestions] = useState<Question[]>([]);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState(0);
+  const [farmAttempts, setFarmAttempts] = useState(0);
   const [summaryCorrect, setSummaryCorrect] = useState(0);
-  const [summaryGardenCoins, setSummaryGardenCoins] = useState(0);
+  const [summaryFarmPay, setSummaryFarmPay] = useState(0);
   const [completedChallenges, setCompletedChallenges] = useState(0);
   const [showSoundHints, setShowSoundHints] = useState(false);
   const [lastAnswerCorrect, setLastAnswerCorrect] = useState<boolean | null>(null);
@@ -274,16 +285,9 @@ export default function App() {
   }, [session?.user.id, loadFamily]);
 
   const currentQuestion = gameQuestions[questionIndex];
-  const currentStage = selectedChild ? curriculum[selectedChild.stage] ?? curriculum[0] : curriculum[0];
   const gardenPlants = selectedChild ? getPlotResources(selectedChild.garden_items, "garden") : [];
   const farmCrops = selectedChild ? getPlotResources(selectedChild.garden_items, "farm") : [];
   const farmUnlocked = completedChallenges >= farmUnlockChallenges;
-  const progressPercent = useMemo(() => {
-    if (!selectedChild) return 0;
-    const stage = curriculum[selectedChild.stage] ?? curriculum[0];
-    const mastered = stage.items.filter((item) => (reviews[item.id]?.review_count ?? 0) >= 25).length;
-    return Math.round((mastered / stage.items.length) * 100);
-  }, [reviews, selectedChild]);
 
   const handleAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -360,7 +364,7 @@ export default function App() {
         .single();
       if (error) throw error;
       setChildren((existing) => [...existing, data]);
-      setNotice(`${name}'s garden is ready!`);
+      setNotice(`${name}'s farm is ready!`);
     } catch (error: unknown) {
       setErrorMessage(`Couldn't add that child: ${getErrorMessage(error)}`);
     } finally {
@@ -423,28 +427,28 @@ export default function App() {
     setGameQuestions(makeQuestions(selectedChild.stage, reviews, selectedChild.unlocked_game_modes ?? []));
     setQuestionIndex(0);
     setCorrectAnswers(0);
+    setFarmAttempts(0);
     setLastAnswerCorrect(null);
     setShowSoundHints(false);
     setSpeechCheckMessage("");
-    setMascotLine("Eight tiny challenges. One very silly mascot. Let's go!");
+    setMascotLine("Farm work is ready! Read the sounds and earn your pay!");
     setScreen("play");
   };
 
-  const finishSession = async (correctCount: number, elapsedSeconds: number) => {
-    if (!supabase || !session || !selectedChild) return;
-    const total = gameQuestions.length;
-    const earned = Math.max(1, Math.round((correctCount / total) * 5));
+  const finishSession = async (correctCount: number, attemptCount: number, elapsedSeconds: number): Promise<boolean> => {
+    if (!supabase || !session || !selectedChild) return false;
+    const earned = Math.max(1, Math.round((correctCount / Math.max(1, attemptCount)) * 5));
     const today = new Date().toISOString().slice(0, 10);
     const lastDay = selectedChild.last_practice_on;
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     const nextStreak = lastDay === today
       ? selectedChild.streak
       : lastDay === yesterday ? selectedChild.streak + 1 : 1;
-    const totalQuestions = selectedChild.questions_answered_total + total;
+    const totalQuestions = selectedChild.questions_answered_total + attemptCount;
     const totalCorrect = selectedChild.questions_correct_total + correctCount;
     const accuracy = Math.round((totalCorrect / Math.max(1, totalQuestions)) * 100);
     const totalStars = selectedChild.stars_total + earned;
-    const gardenCoinsEarned = 3 + Math.floor(correctCount / 2);
+    const farmPayEarned = correctCount * 2;
     const previousModes = (selectedChild.unlocked_game_modes ?? [])
       .filter((mode): mode is GameId => mode in gameLabels);
     const unlockedModes = [
@@ -472,8 +476,8 @@ export default function App() {
       .eq("child_id", selectedChild.id)
       .eq("stage", selectedChild.stage);
     if (reviewError) {
-      setErrorMessage(`Couldn't check level mastery: ${reviewError.message}`);
-      return;
+      setErrorMessage(`Couldn't check your reading progress: ${reviewError.message}`);
+      return false;
     }
     const reviewMap = new Map((freshReviews ?? []).map((item) => [item.item_id, item.review_count]));
     if (
@@ -489,15 +493,15 @@ export default function App() {
       owner_id: session.user.id,
       child_id: selectedChild.id,
       stage: selectedChild.stage,
-      total_questions: total,
+      total_questions: attemptCount,
       correct_answers: correctCount,
       earned_stars: earned,
       duration_seconds: elapsedSeconds,
       games: [...new Set(gameQuestions.map((question) => question.game))],
     });
     if (sessionError) {
-      setErrorMessage(`Your practice was played, but we couldn't save the session: ${sessionError.message}`);
-      return;
+      setErrorMessage(`Your farm day was played, but we couldn't save it: ${sessionError.message}`);
+      return false;
     }
 
     const { data: updatedChild, error: childError } = await supabase
@@ -513,25 +517,26 @@ export default function App() {
         stars_total: totalStars,
         unlocked_avatars: unlocked,
         unlocked_game_modes: unlockedModes,
-        garden_coins: selectedChild.garden_coins + gardenCoinsEarned,
+        garden_coins: selectedChild.garden_coins + farmPayEarned,
       })
       .eq("id", selectedChild.id)
       .select("*")
       .single();
     if (childError) {
-      setErrorMessage(`The session was saved, but we couldn't update the family dashboard: ${childError.message}`);
-      return;
+      setErrorMessage(`Your farm day was saved, but we couldn't save the farm pay: ${childError.message}`);
+      return false;
     }
 
     setSelectedChild(updatedChild);
     setChildren((existing) => existing.map((item) => item.id === updatedChild.id ? updatedChild : item));
     setSummaryStars(earned);
     setSummaryCorrect(correctCount);
-    setSummaryGardenCoins(gardenCoinsEarned);
+    setSummaryFarmPay(farmPayEarned);
     setCompletedChallenges((count) => count + 1);
     setStageUnlocked(advanced);
     setNewGameMode(newlyUnlockedMode);
     setScreen("summary");
+    return true;
   };
 
   const answerQuestion = async (option: CurriculumItem) => {
@@ -560,25 +565,28 @@ export default function App() {
         [selectedChild.id]: { ...(existing[selectedChild.id] ?? {}), [nextReview.item_id]: nextReview },
       }));
       const count = correctAnswers + (correct ? 1 : 0);
+      const attempts = farmAttempts + 1;
       setCorrectAnswers(count);
+      setFarmAttempts(attempts);
       setLastAnswerCorrect(correct);
       setMascotLine(correct
         ? mascotPraise[Math.floor(Math.random() * mascotPraise.length)]
         : mascotEncouragement[Math.floor(Math.random() * mascotEncouragement.length)]);
       if ("vibrate" in navigator) navigator.vibrate?.(correct ? [30, 20, 45] : 20);
       const nextIndex = questionIndex + 1;
-      if (nextIndex >= gameQuestions.length) {
+      if (correct && nextIndex >= gameQuestions.length) {
         const started = Number(sessionStorage.getItem("kg-session-start") ?? Date.now());
-        await finishSession(count, Math.max(30, Math.floor((Date.now() - started) / 1000)));
+        const saved = await finishSession(count, attempts, Math.max(30, Math.floor((Date.now() - started) / 1000)));
+        if (!saved) setLastAnswerCorrect(null);
       }
     } catch (error: unknown) {
-      setErrorMessage(`Couldn't save this answer: ${getErrorMessage(error)}`);
+      setErrorMessage(`Couldn't save this farm job: ${getErrorMessage(error)}`);
     } finally {
       setBusy(false);
     }
   };
 
-  const beginQuest = () => {
+  const beginFarmDay = () => {
     sessionStorage.setItem("kg-session-start", String(Date.now()));
     startSession();
   };
@@ -639,11 +647,11 @@ export default function App() {
   const buyGardenResource = async (resource: GardenResource) => {
     if (!supabase || !selectedChild || busy) return;
     if (completedChallenges < resource.requiredChallenges) {
-      setErrorMessage("Finish more reading challenges to unlock this resource.");
+      setErrorMessage("Finish more Farm Days to unlock these seeds.");
       return;
     }
     if (selectedChild.garden_coins < resource.cost) {
-      setErrorMessage("Finish another reading challenge to earn more garden coins.");
+      setErrorMessage("Work another Farm Day to earn more farm coins.");
       return;
     }
 
@@ -663,9 +671,9 @@ export default function App() {
       };
       setSelectedChild(updatedChild);
       setChildren((existing) => existing.map((child) => child.id === updatedChild.id ? updatedChild : child));
-      setNotice(`${resource.name} added to your ${resource.area}!`);
+      setNotice(`${resource.name} planted on your farm!`);
     } catch (error: unknown) {
-      setErrorMessage(`Couldn't buy that resource: ${getErrorMessage(error)}`);
+      setErrorMessage(`Couldn't plant those seeds: ${getErrorMessage(error)}`);
     } finally {
       setBusy(false);
     }
@@ -691,7 +699,7 @@ export default function App() {
       <div className="brand-mark">א</div>
       <p className="eyebrow">One aleph at a time</p>
       <h1>Welcome to <span>Kriah Garden</span></h1>
-      <p className="lead">A bright little reading adventure for your family is almost ready.</p>
+      <p className="lead">A farm where Hebrew reading does real work is almost ready.</p>
       <div className="callout">
         <strong>The family account and cloud save are being set up.</strong>
         <p>Ask the grown-up managing this app to finish its private connection before creating a family account.</p>
@@ -705,7 +713,7 @@ export default function App() {
   }
 
   if (loading) {
-    return <div className="site-shell"><DecorativeGarden /><main className="loading-card"><span className="spinner" />Opening the garden...</main></div>;
+    return <div className="site-shell"><DecorativeGarden /><main className="loading-card"><span className="spinner" />Opening your farm...</main></div>;
   }
 
   if (!session) {
@@ -715,15 +723,15 @@ export default function App() {
         <header className="topbar"><Brand /><a className="quiet-link" href="#parent-login">For grown-ups</a></header>
         <main className="auth-layout">
           <section className="hero-copy">
-            <p className="eyebrow">A little practice. A lot of magic.</p>
-            <h1>Hebrew reading,<br /><span>one game at a time.</span></h1>
-            <p className="lead">A silly, joyful place to grow from aleph beis to real reading—one tiny win at a time.</p>
-            <div className="hero-perks"><span>🌱 Bite-size quests</span><span>⭐ Happy progress</span><span>👨‍👩‍👧‍👦 One family account</span></div>
+            <p className="eyebrow">A farm to grow. Sounds to harvest.</p>
+            <h1>Run your farm.<br /><span>Grow with Kriah.</span></h1>
+            <p className="lead">Read Hebrew to work the fields, bring in the harvest, and earn farm cash for new seeds and upgrades.</p>
+            <div className="hero-perks"><span>🚜 Farm jobs</span><span>🪙 Earn as you read</span><span>🌱 Grow your fields</span></div>
             <div className="hero-letters" lang="he" dir="rtl">א ב ג ד ה ו ז ח ט</div>
           </section>
           <section className="auth-card" id="parent-login">
             <div className="auth-icon">🌼</div>
-            <p className="eyebrow">Parent garden gate</p>
+            <p className="eyebrow">Parent farm gate</p>
             <h2>{authMode === "signup" ? "Create your family account" : "Welcome back!"}</h2>
             <p className="muted">Every child gets a profile. No child email or password needed.</p>
             <form onSubmit={handleAuth} className="stack-form">
@@ -740,7 +748,7 @@ export default function App() {
             {errorMessage && <p className="error" role="alert">{errorMessage}</p>}
           </section>
         </main>
-        <footer className="footer-note">A few minutes a day. One aleph at a time. 🌻</footer>
+        <footer className="footer-note">Read for your farm. Grow a little more every day. 🌻</footer>
       </div>
     );
   }
@@ -764,7 +772,7 @@ export default function App() {
         {screen === "parent" && (
           <>
             <section className="welcome-row">
-              <div><p className="eyebrow">Your family garden</p><h1>Look who's ready to play?</h1><p className="muted">Every little practice helps something wonderful grow.</p></div>
+              <div><p className="eyebrow">Your family farm</p><h1>Look who's ready to play?</h1><p className="muted">Every Farm Day grows a reader and a farm.</p></div>
               <div className="sun-badge">☀️<span>Shine<br />today!</span></div>
             </section>
 
@@ -781,8 +789,8 @@ export default function App() {
               <span className="big-emoji" aria-hidden="true">🎒</span>
               <div>
                 <p className="eyebrow">Kids can play on their own</p>
-                <h2>Ready, readers?</h2>
-                <p>After a grown-up signs in, kids can pick their own name and start a quest—no parent help needed.</p>
+                <h2>Ready, farmers?</h2>
+                <p>After a grown-up signs in, kids can pick their name and head out to work the farm—no parent help needed.</p>
               </div>
               <button className="button button-primary" onClick={() => setScreen("kidPicker")}>Choose a reader</button>
             </section>
@@ -815,7 +823,7 @@ export default function App() {
                 <AddChildCard busy={busy} onSubmit={createChild} />
               </div>
             </section>
-            <section className="parent-footer"><div><span className="big-emoji">🌱</span><div><h3>Small steps grow big readers.</h3><p>Your child can play on this shared device—just tap their avatar to begin.</p></div></div><button className="quiet-link" onClick={() => setShowAudioHelp((open) => !open)}>Audio & install help</button></section>
+            <section className="parent-footer"><div><span className="big-emoji">🌱</span><div><h3>Small jobs grow big farms.</h3><p>Your child can play on this shared device—just tap their avatar to begin.</p></div></div><button className="quiet-link" onClick={() => setShowAudioHelp((open) => !open)}>Audio & install help</button></section>
           </>
         )}
 
@@ -823,7 +831,7 @@ export default function App() {
           <section className="kid-picker">
             <p className="eyebrow">Pick your own picture</p>
             <h1>Who's playing?</h1>
-            <p className="lead">Tap your name to start your garden quest. You can play all by yourself!</p>
+            <p className="lead">Tap your name and head out to the farm!</p>
             {children.length > 0
               ? <div className="kid-picker-grid">
                 {children.map((child) => (
@@ -844,7 +852,7 @@ export default function App() {
             <button className="back-link" onClick={() => setScreen("kidPicker")}>← Choose another reader</button>
             <header className="child-home-heading">
               <span className="child-heading-avatar" aria-hidden="true">{selectedChild.avatar}</span>
-              <div><p className="eyebrow">Welcome back, gardener</p><h1>Hi, {selectedChild.name}!</h1><p>Read, play, and watch your world grow.</p></div>
+              <div><p className="eyebrow">Welcome back, farmer</p><h1>Hi, {selectedChild.name}!</h1><p>Your fields are ready for work.</p></div>
             </header>
             <section className="garden-world" aria-labelledby="garden-world-title">
               <div className="world-sky" aria-hidden="true">
@@ -852,75 +860,63 @@ export default function App() {
                 <span className="world-tree tree-one">🌳</span><span className="world-tree tree-two">🌲</span>
               </div>
               <div className="world-heading">
-                <div><p className="eyebrow">Your growing world</p><h2 id="garden-world-title">Garden today. Farm tomorrow.</h2></div>
-                <div className="coin-purse" aria-label={`${selectedChild.garden_coins} garden coins`}>
-                  <span aria-hidden="true">🪙</span><strong>{selectedChild.garden_coins}</strong><small>garden coins</small>
+                <div><p className="eyebrow">Your farm</p><h2 id="garden-world-title">Grow. Harvest. Get paid.</h2></div>
+                <div className="coin-purse" aria-label={`${selectedChild.garden_coins} farm coins`}>
+                  <span aria-hidden="true">🪙</span><strong>{selectedChild.garden_coins}</strong><small>farm coins</small>
                 </div>
               </div>
               <div className="world-land">
-                <section className="world-biome garden-biome" aria-label="Your garden plots">
-                  <div className="biome-heading"><span aria-hidden="true">🌼</span><div><h3>My garden</h3><small>{gardenPlants.length} things growing</small></div></div>
+                <section className="world-biome farm-biome" aria-label="Your farm fields">
+                  <div className="biome-heading"><span aria-hidden="true">🚜</span><div><h3>My fields</h3><small>{farmUnlocked ? "Big field unlocked!" : "Starter field · work to expand"}</small></div></div>
+                  <div className="planting-bed farm-bed">
+                    {Array.from({ length: 6 }, (_, index) => {
+                      const crop = farmCrops[index];
+                      return <div className={`plant-plot ${crop ? "plot-planted" : ""}`} key={`farm-plot-${index}`} title={crop?.name ?? "Plant seeds here"}>
+                        <span aria-hidden="true">{crop?.emoji ?? "🌱"}</span><small>{crop?.name ?? "Plant a seed"}</small>
+                      </div>;
+                    })}
+                  </div>
+                  <p className="farm-field-note">{farmUnlocked ? "Your big field is open. Plant new crops from the market!" : `Finish ${farmUnlockChallenges - Math.min(completedChallenges, farmUnlockChallenges)} more Farm Days to open the big field.`}</p>
+                </section>
+                <section className="world-biome garden-biome" aria-label="Your seedling patch">
+                  <div className="biome-heading"><span aria-hidden="true">🌼</span><div><h3>Seedling patch</h3><small>{gardenPlants.length} plants growing</small></div></div>
                   <div className="planting-bed">
                     {Array.from({ length: 6 }, (_, index) => {
                       const plant = gardenPlants[index];
-                      return <div className={`plant-plot ${plant ? "plot-planted" : ""}`} key={`garden-plot-${index}`} title={plant?.name ?? "An open garden plot"}>
-                        <span aria-hidden="true">{plant?.emoji ?? "🌱"}</span><small>{plant?.name ?? "Open plot"}</small>
+                      return <div className={`plant-plot ${plant ? "plot-planted" : ""}`} key={`garden-plot-${index}`} title={plant?.name ?? "Plant a seed"}>
+                        <span aria-hidden="true">{plant?.emoji ?? "🌱"}</span><small>{plant?.name ?? "Plant a seed"}</small>
                       </div>;
                     })}
                   </div>
                 </section>
-                <section className={`world-biome farm-biome ${farmUnlocked ? "farm-open" : "farm-closed"}`} aria-label={farmUnlocked ? "Your farm fields" : "Farm fields, locked"}>
-                  <div className="biome-heading"><span aria-hidden="true">{farmUnlocked ? "🚜" : "🔒"}</span><div><h3>{farmUnlocked ? "My farm" : "Future farm"}</h3><small>{farmUnlocked ? `${farmCrops.length} crops growing` : "Open after 5 reading quests"}</small></div></div>
-                  {farmUnlocked
-                    ? <div className="planting-bed farm-bed">
-                      {Array.from({ length: 6 }, (_, index) => {
-                        const crop = farmCrops[index];
-                        return <div className={`plant-plot ${crop ? "plot-planted" : ""}`} key={`farm-plot-${index}`} title={crop?.name ?? "An open farm plot"}>
-                          <span aria-hidden="true">{crop?.emoji ?? "🌾"}</span><small>{crop?.name ?? "Open field"}</small>
-                        </div>;
-                      })}
-                    </div>
-                    : <div className="farm-gate">
-                      <span className="gate-lock" aria-hidden="true">🔒</span><span className="gate-fence" aria-hidden="true">🌿　🌿　🌿</span>
-                      <p>Finish reading quests to open the farm!</p>
-                    </div>}
-                </section>
               </div>
               <div className="farm-trail">
-                <div className="trail-heading"><strong>{farmUnlocked ? "Farm unlocked!" : "Reading quests open the farm"}</strong><span>{Math.min(completedChallenges, farmUnlockChallenges)} / {farmUnlockChallenges} quests</span></div>
-                <div className="trail-steps" role="progressbar" aria-label="Reading quests until farm unlock" aria-valuemin={0} aria-valuemax={farmUnlockChallenges} aria-valuenow={Math.min(completedChallenges, farmUnlockChallenges)}>
+                <div className="trail-heading"><strong>{farmUnlocked ? "Big field unlocked!" : "Next upgrade: the big field"}</strong><span>{Math.min(completedChallenges, farmUnlockChallenges)} / {farmUnlockChallenges} Farm Days</span></div>
+                <div className="trail-steps" role="progressbar" aria-label="Farm Days until big field unlocks" aria-valuemin={0} aria-valuemax={farmUnlockChallenges} aria-valuenow={Math.min(completedChallenges, farmUnlockChallenges)}>
                   {Array.from({ length: farmUnlockChallenges }, (_, index) => (
                     <span className={`trail-step ${index < completedChallenges ? "trail-done" : index === completedChallenges ? "trail-next" : ""}`} key={`trail-${index}`}>
                       <span aria-hidden="true">{index < completedChallenges ? "✓" : index + 1}</span>
                     </span>
                   ))}
                 </div>
-                <p>{farmUnlocked ? "Great reading! Pick a crop from the stand and plant your fields." : "Each Hebrew reading quest earns coins and brings you one step closer."}</p>
+                <p>Finish Farm Days to earn cash and open more land.</p>
               </div>
             </section>
-            <section className="quest-card reading-quest">
-              <div className="reading-quest-copy">
-                <p className="eyebrow">Your next garden mission</p>
-                <h2>Read a little. Grow a lot.</h2>
-                <p>Practice <strong>{currentStage.title}</strong> with 8 quick Hebrew reading games.</p>
-                <div className="quest-learning">
-                  <span aria-hidden="true">📖</span>
-                  <div><strong>Learn it to grow it!</strong><small>Listen, spot the right letters, and earn at least 3 coins when you finish.</small></div>
-                </div>
+            <section className="farm-shift-card">
+              <div className="farm-shift-icon" aria-hidden="true">🚜</div>
+              <div className="farm-shift-copy">
+                <p className="eyebrow">Farm Day</p>
+                <h2>Do the jobs. Earn your pay.</h2>
+                <p>Read the Hebrew sounds to work through 8 farm jobs. Every job you solve pays 2 farm coins.</p>
               </div>
-              <div className="quest-reading-preview" lang="he" dir="rtl" aria-label={`Practice letters: ${currentStage.items.slice(0, 5).map((item) => item.label).join(", ")}`}>
-                {currentStage.items.slice(0, 5).map((item) => <span key={item.id}>{item.text}</span>)}
-              </div>
-              <div className="reading-quest-footer">
-                <div className="child-stats"><span>⭐ {selectedChild.stars_total}</span><span>🔥 {selectedChild.streak} day streak</span><span>🌱 {progressPercent}% level grown</span></div>
-                <button className="button button-primary button-big" onClick={beginQuest}>Start my reading quest <span aria-hidden="true">→</span></button>
-              </div>
+              <div className="farm-shift-pay"><strong>+16</strong><span>farm coins</span><small>for a full day's work</small></div>
+              <button className="button button-primary button-big" onClick={beginFarmDay}>Start farm day <span aria-hidden="true">→</span></button>
             </section>
-            <section className="resource-stand" aria-label="Garden resource stand">
+            <section className="resource-stand" aria-label="Farmer's market">
               <div className="resource-shop">
                 <div className="resource-shop-heading">
-                  <div><p className="eyebrow">Spend your earned coins</p><h3>Resource stand</h3></div>
-                  <span>Read to earn at least 3 coins per quest</span>
+                  <div><p className="eyebrow">Use your farm coins</p><h3>Farmer's market</h3></div>
+                  <span>Buy seeds and supplies for your fields</span>
                 </div>
                 <div className="resource-grid">
                   {gardenResources.map((resource) => {
@@ -934,12 +930,12 @@ export default function App() {
                         <strong>{resource.name}</strong>
                         <p>{resource.description}</p>
                         <small>{locked
-                          ? `Unlocks after ${resource.requiredChallenges} challenges`
-                          : `${resource.cost} garden coins`}</small>
+                          ? `Unlocks after ${resource.requiredChallenges} Farm Days`
+                          : `${resource.cost} farm coins`}</small>
                         <button className="button button-light full" onClick={() => void buyGardenResource(resource)} disabled={!canBuy}>
                           {locked
-                            ? `Complete ${challengesNeeded} more`
-                            : coinsNeeded > 0 ? `Earn ${coinsNeeded} more coins` : `Buy · ${resource.cost} coins`}
+                            ? `Work ${challengesNeeded} more ${challengesNeeded === 1 ? "day" : "days"}`
+                            : coinsNeeded > 0 ? `Earn ${coinsNeeded} more` : `Plant · ${resource.cost} coins`}
                         </button>
                       </article>
                     );
@@ -947,20 +943,28 @@ export default function App() {
                 </div>
               </div>
             </section>
-            <div className="earned-avatars"><span>Pick your garden buddy:</span>{selectedChild.unlocked_avatars.map((avatar) => <button key={avatar} onClick={() => void selectAvatar(avatar)} aria-label={`Choose ${avatar}`} className={selectedChild.avatar === avatar ? "avatar-selected" : ""}>{avatar}</button>)}</div>
+            <div className="earned-avatars"><span>Pick your farm buddy:</span>{selectedChild.unlocked_avatars.map((avatar) => <button key={avatar} onClick={() => void selectAvatar(avatar)} aria-label={`Choose ${avatar}`} className={selectedChild.avatar === avatar ? "avatar-selected" : ""}>{avatar}</button>)}</div>
             <p className="mascot-line">🐸 {mascotLine}</p>
           </section>
         )}
 
         {screen === "play" && selectedChild && currentQuestion && (
-          <section className="game-screen">
+          <section className="game-screen farm-day-screen">
             <div className="game-header">
-              <button className="round-button" onClick={() => setScreen("child")} aria-label="Pause and go back">←</button>
-              <div className="question-track" aria-label={`Question ${questionIndex + 1} of ${gameQuestions.length}`}>
+              <button className="round-button" onClick={() => setScreen("child")} aria-label="Pause farm day and return to the farm">←</button>
+              <div className="question-track" aria-label={`Farm job ${questionIndex + 1} of ${gameQuestions.length}`}>
                 {gameQuestions.map((_, index) => <span className={index < questionIndex ? "done" : index === questionIndex ? "current" : ""} key={index} />)}
               </div>
-              <span className="question-count">{questionIndex + 1}/{gameQuestions.length}</span>
+              <span className="question-count" aria-label={`${correctAnswers * 2} farm coins earned today`}>🪙 +{correctAnswers * 2}</span>
             </div>
+            <section className="farm-job-board" aria-live="polite">
+              <span className="farm-job-art" aria-hidden="true">{farmWorkOrders[questionIndex].emoji}</span>
+              <div>
+                <p className="eyebrow">Farm job {questionIndex + 1} of {gameQuestions.length}</p>
+                <h2>{farmWorkOrders[questionIndex].title}</h2>
+                <p>Read the Hebrew sound to finish this job and earn 2 farm coins.</p>
+              </div>
+            </section>
             <div className="game-label">{gameLabels[currentQuestion.game]}</div>
             <p className="game-prompt">{promptFor(currentQuestion.game)}</p>
             <button className="sound-button" onClick={() => {
@@ -987,8 +991,11 @@ export default function App() {
             </div>
             {currentQuestion.game === "say" && <div className="speech-check"><button className="self-report" onClick={checkPronunciation} disabled={busy || lastAnswerCorrect !== null}>🎤 Try microphone</button><button className="self-report" onClick={() => void answerQuestion(currentQuestion.item)} disabled={busy || lastAnswerCorrect !== null}>I said it out loud!</button>{speechCheckMessage && <p role="status">{speechCheckMessage}</p>}</div>}
             <div className={`feedback ${lastAnswerCorrect === null ? "" : lastAnswerCorrect ? "feedback-good" : "feedback-gentle"}`} role="status" aria-live="polite">
-              {lastAnswerCorrect !== null && <><span>{lastAnswerCorrect ? "✨" : "🌼"}</span><strong>{mascotLine}</strong><button className="button button-small" onClick={() => { setLastAnswerCorrect(null); setQuestionIndex((index) => index + 1); }}>Next!</button></>}
-              {lastAnswerCorrect === null && <><span>🐸</span><span>{currentQuestion.game === "say" ? "Say it, then pick the matching one!" : "Pick the one that matches!"}</span></>}
+              {lastAnswerCorrect !== null && <><span>{lastAnswerCorrect ? "🌱" : "🐸"}</span><strong>{lastAnswerCorrect ? farmWorkOrders[questionIndex].success : mascotLine}</strong><button className="button button-small" onClick={() => {
+                if (lastAnswerCorrect) setQuestionIndex((index) => index + 1);
+                setLastAnswerCorrect(null);
+              }}>{lastAnswerCorrect ? "Next farm job" : "Try again"}</button></>}
+              {lastAnswerCorrect === null && <><span>🚜</span><span>{currentQuestion.game === "say" ? "Say the sound, then choose its match to finish this job." : "Choose the sound that matches to finish this job."}</span></>}
             </div>
           </section>
         )}
@@ -996,15 +1003,15 @@ export default function App() {
         {screen === "summary" && selectedChild && (
           <section className="summary-screen">
             <div className="summary-confetti">🌟</div>
-            <p className="eyebrow">Quest complete!</p>
-            <h1>Look at you grow, {selectedChild.name}!</h1>
-            <p className="lead">You got {summaryCorrect} out of {gameQuestions.length} right. The garden is cheering!</p>
-            <div className="reward-card"><span>{selectedChild.avatar}</span><strong>+{summaryStars} stars</strong><span>🔥 {selectedChild.streak} day streak</span></div>
-            <div className="garden-coin-reward">🪙 +{summaryGardenCoins} garden coins for your next garden upgrade!</div>
+            <p className="eyebrow">Farm Day complete!</p>
+            <h1>Your reading grew the farm, {selectedChild.name}!</h1>
+            <p className="lead">You finished {summaryCorrect} farm jobs by reading Hebrew. The harvest is ready for market!</p>
+            <div className="farm-pay-reward"><span aria-hidden="true">🪙</span><div><strong>+{summaryFarmPay} farm coins</strong><small>Earned by doing Kriah</small></div></div>
+            <div className="reward-card"><span>{selectedChild.avatar}</span><strong>+{summaryStars} stars</strong><span>🔥 {selectedChild.streak} day farm streak</span></div>
             {stageUnlocked && <p className="unlocked-note">🌈 You grew into {curriculum[selectedChild.stage].title}! Your next adventure is open.</p>}
             {newGameMode && <p className="unlocked-note">🎮 New game unlocked: {gameLabels[newGameMode]}!</p>}
             <p className="mascot-line">🐸 {mascotLine}</p>
-            <div className="summary-actions"><button className="button button-primary button-big" onClick={() => setScreen("child")}>Back to my garden</button><button className="button button-light" onClick={() => setScreen("kidPicker")}>Choose another reader</button></div>
+            <div className="summary-actions"><button className="button button-primary button-big" onClick={() => setScreen("child")}>Back to the farm</button><button className="button button-light" onClick={() => setScreen("kidPicker")}>Choose another farmer</button></div>
           </section>
         )}
       </main>
@@ -1024,20 +1031,20 @@ export default function App() {
           </section>
         </div>
       )}
-      <footer className="footer-note">A few minutes a day. One aleph at a time. 🌻</footer>
+      <footer className="footer-note">Read for your farm. Grow a little more every day. 🌻</footer>
     </div>
   );
 }
 
 function promptFor(game: GameId): string {
   switch (game) {
-    case "hear": return "Listen to the sound. Tap the one you hear.";
-    case "build": return "Listen, then tap the matching sound.";
-    case "pots": return "Feed the pot with the sound you hear!";
-    case "copycat": return "Listen to the bird. Find the same sound!";
-    case "memory": return "Find the match for the sound you hear.";
-    case "say": return "Say the sound, then tap its match.";
-    case "picture": return "Which picture matches this word?";
+    case "hear": return "Listen to the Hebrew sound. Tap its match to finish the job.";
+    case "build": return "Build the Hebrew sound that gets this job done.";
+    case "pots": return "Feed the pot the Hebrew sound it needs!";
+    case "copycat": return "Follow the bird's Hebrew sound to its match.";
+    case "memory": return "Match the Hebrew sound to finish today's job.";
+    case "say": return "Say the Hebrew sound, then tap its match.";
+    case "picture": return "Read the Hebrew word and choose its picture.";
   }
 }
 
