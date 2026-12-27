@@ -275,6 +275,9 @@ export default function App() {
 
   const currentQuestion = gameQuestions[questionIndex];
   const currentStage = selectedChild ? curriculum[selectedChild.stage] ?? curriculum[0] : curriculum[0];
+  const gardenPlants = selectedChild ? getPlotResources(selectedChild.garden_items, "garden") : [];
+  const farmCrops = selectedChild ? getPlotResources(selectedChild.garden_items, "farm") : [];
+  const farmUnlocked = completedChallenges >= farmUnlockChallenges;
   const progressPercent = useMemo(() => {
     if (!selectedChild) return 0;
     const stage = curriculum[selectedChild.stage] ?? curriculum[0];
@@ -839,59 +842,85 @@ export default function App() {
         {screen === "child" && selectedChild && (
           <section className="child-home">
             <button className="back-link" onClick={() => setScreen("kidPicker")}>← Choose another reader</button>
-            <div className="child-welcome-avatar">{selectedChild.avatar}</div>
-            <p className="eyebrow">Your next garden quest is ready</p>
-            <h1>Hi, {selectedChild.name}!</h1>
-            <p className="child-subtitle">Today we're visiting <strong>{currentStage.title}</strong>.</p>
-            <section className="garden-journey" aria-labelledby="garden-goal-title">
-              <div className="garden-journey-heading">
-                <div>
-                  <p className="eyebrow">Your big garden goal</p>
-                  <h2 id="garden-goal-title">Grow a garden. Unlock a farm.</h2>
-                  <p>Finish reading challenges to earn coins, then buy seeds and resources to grow your land.</p>
-                </div>
+            <header className="child-home-heading">
+              <span className="child-heading-avatar" aria-hidden="true">{selectedChild.avatar}</span>
+              <div><p className="eyebrow">Welcome back, gardener</p><h1>Hi, {selectedChild.name}!</h1><p>Read, play, and watch your world grow.</p></div>
+            </header>
+            <section className="garden-world" aria-labelledby="garden-world-title">
+              <div className="world-sky" aria-hidden="true">
+                <span className="world-sun">☀️</span><span className="world-cloud cloud-one">☁️</span><span className="world-cloud cloud-two">☁️</span>
+                <span className="world-tree tree-one">🌳</span><span className="world-tree tree-two">🌲</span>
+              </div>
+              <div className="world-heading">
+                <div><p className="eyebrow">Your growing world</p><h2 id="garden-world-title">Garden today. Farm tomorrow.</h2></div>
                 <div className="coin-purse" aria-label={`${selectedChild.garden_coins} garden coins`}>
-                  <span aria-hidden="true">🪙</span>
-                  <strong>{selectedChild.garden_coins}</strong>
-                  <small>garden coins</small>
+                  <span aria-hidden="true">🪙</span><strong>{selectedChild.garden_coins}</strong><small>garden coins</small>
                 </div>
               </div>
-              <div className="farm-milestone">
-                <div className="milestone-copy">
-                  <strong>{completedChallenges >= farmUnlockChallenges ? "Your farm is open!" : "Next big milestone: your farm"}</strong>
-                  <span>{completedChallenges} of {farmUnlockChallenges} reading challenges complete</span>
-                </div>
-                <div className="progress-line" role="progressbar" aria-label="Farm unlock progress" aria-valuemin={0} aria-valuemax={farmUnlockChallenges} aria-valuenow={Math.min(completedChallenges, farmUnlockChallenges)}>
-                  <span style={{ width: `${Math.min(100, (completedChallenges / farmUnlockChallenges) * 100)}%` }} />
-                </div>
-                <p>{completedChallenges >= farmUnlockChallenges
-                  ? "Amazing work! Farm resources are ready to plant."
-                  : `Complete ${farmUnlockChallenges - completedChallenges} more ${farmUnlockChallenges - completedChallenges === 1 ? "challenge" : "challenges"} to unlock the farm.`}</p>
-              </div>
-              <div className="land-panels">
-                <section className="land-plot">
-                  <h3>🌼 Your garden <span>{getPlotResources(selectedChild.garden_items, "garden").length} planted</span></h3>
-                  <div className="plot-plants">
-                    {getPlotResources(selectedChild.garden_items, "garden").length
-                      ? getPlotResources(selectedChild.garden_items, "garden").map((resource, index) => <span key={`${resource.id}-${index}`} title={resource.name}>{resource.emoji}</span>)
-                      : <p>Your garden is waiting for its first seeds. Finish a challenge to earn coins!</p>}
+              <div className="world-land">
+                <section className="world-biome garden-biome" aria-label="Your garden plots">
+                  <div className="biome-heading"><span aria-hidden="true">🌼</span><div><h3>My garden</h3><small>{gardenPlants.length} things growing</small></div></div>
+                  <div className="planting-bed">
+                    {Array.from({ length: 6 }, (_, index) => {
+                      const plant = gardenPlants[index];
+                      return <div className={`plant-plot ${plant ? "plot-planted" : ""}`} key={`garden-plot-${index}`} title={plant?.name ?? "An open garden plot"}>
+                        <span aria-hidden="true">{plant?.emoji ?? "🌱"}</span><small>{plant?.name ?? "Open plot"}</small>
+                      </div>;
+                    })}
                   </div>
                 </section>
-                <section className={`land-plot farm-plot ${completedChallenges < farmUnlockChallenges ? "farm-locked" : ""}`}>
-                  <h3>{completedChallenges >= farmUnlockChallenges ? "🚜 Your farm" : "🔒 Your future farm"} <span>{completedChallenges >= farmUnlockChallenges ? `${getPlotResources(selectedChild.garden_items, "farm").length} planted` : "locked"}</span></h3>
-                  {completedChallenges >= farmUnlockChallenges
-                    ? <div className="plot-plants">
-                      {getPlotResources(selectedChild.garden_items, "farm").length
-                        ? getPlotResources(selectedChild.garden_items, "farm").map((resource, index) => <span key={`${resource.id}-${index}`} title={resource.name}>{resource.emoji}</span>)
-                        : <p>Your farm is ready. Buy crops from the resource stand!</p>}
+                <section className={`world-biome farm-biome ${farmUnlocked ? "farm-open" : "farm-closed"}`} aria-label={farmUnlocked ? "Your farm fields" : "Farm fields, locked"}>
+                  <div className="biome-heading"><span aria-hidden="true">{farmUnlocked ? "🚜" : "🔒"}</span><div><h3>{farmUnlocked ? "My farm" : "Future farm"}</h3><small>{farmUnlocked ? `${farmCrops.length} crops growing` : "Open after 5 reading quests"}</small></div></div>
+                  {farmUnlocked
+                    ? <div className="planting-bed farm-bed">
+                      {Array.from({ length: 6 }, (_, index) => {
+                        const crop = farmCrops[index];
+                        return <div className={`plant-plot ${crop ? "plot-planted" : ""}`} key={`farm-plot-${index}`} title={crop?.name ?? "An open farm plot"}>
+                          <span aria-hidden="true">{crop?.emoji ?? "🌾"}</span><small>{crop?.name ?? "Open field"}</small>
+                        </div>;
+                      })}
                     </div>
-                    : <p className="farm-locked-message">Keep finishing reading challenges. Your bigger growing adventure opens at {farmUnlockChallenges}!</p>}
+                    : <div className="farm-gate">
+                      <span className="gate-lock" aria-hidden="true">🔒</span><span className="gate-fence" aria-hidden="true">🌿　🌿　🌿</span>
+                      <p>Finish reading quests to open the farm!</p>
+                    </div>}
                 </section>
               </div>
+              <div className="farm-trail">
+                <div className="trail-heading"><strong>{farmUnlocked ? "Farm unlocked!" : "Reading quests open the farm"}</strong><span>{Math.min(completedChallenges, farmUnlockChallenges)} / {farmUnlockChallenges} quests</span></div>
+                <div className="trail-steps" role="progressbar" aria-label="Reading quests until farm unlock" aria-valuemin={0} aria-valuemax={farmUnlockChallenges} aria-valuenow={Math.min(completedChallenges, farmUnlockChallenges)}>
+                  {Array.from({ length: farmUnlockChallenges }, (_, index) => (
+                    <span className={`trail-step ${index < completedChallenges ? "trail-done" : index === completedChallenges ? "trail-next" : ""}`} key={`trail-${index}`}>
+                      <span aria-hidden="true">{index < completedChallenges ? "✓" : index + 1}</span>
+                    </span>
+                  ))}
+                </div>
+                <p>{farmUnlocked ? "Great reading! Pick a crop from the stand and plant your fields." : "Each Hebrew reading quest earns coins and brings you one step closer."}</p>
+              </div>
+            </section>
+            <section className="quest-card reading-quest">
+              <div className="reading-quest-copy">
+                <p className="eyebrow">Your next garden mission</p>
+                <h2>Read a little. Grow a lot.</h2>
+                <p>Practice <strong>{currentStage.title}</strong> with 8 quick Hebrew reading games.</p>
+                <div className="quest-learning">
+                  <span aria-hidden="true">📖</span>
+                  <div><strong>Learn it to grow it!</strong><small>Listen, spot the right letters, and earn at least 3 coins when you finish.</small></div>
+                </div>
+              </div>
+              <div className="quest-reading-preview" lang="he" dir="rtl" aria-label={`Practice letters: ${currentStage.items.slice(0, 5).map((item) => item.label).join(", ")}`}>
+                {currentStage.items.slice(0, 5).map((item) => <span key={item.id}>{item.text}</span>)}
+              </div>
+              <div className="reading-quest-footer">
+                <div className="child-stats"><span>⭐ {selectedChild.stars_total}</span><span>🔥 {selectedChild.streak} day streak</span><span>🌱 {progressPercent}% level grown</span></div>
+                <button className="button button-primary button-big" onClick={beginQuest}>Start my reading quest <span aria-hidden="true">→</span></button>
+              </div>
+            </section>
+            <section className="resource-stand" aria-label="Garden resource stand">
               <div className="resource-shop">
                 <div className="resource-shop-heading">
                   <div><p className="eyebrow">Spend your earned coins</p><h3>Resource stand</h3></div>
-                  <span>Finish a challenge to earn at least 3 garden coins</span>
+                  <span>Read to earn at least 3 coins per quest</span>
                 </div>
                 <div className="resource-grid">
                   {gardenResources.map((resource) => {
@@ -918,14 +947,7 @@ export default function App() {
                 </div>
               </div>
             </section>
-            <div className="quest-card">
-              <span className="quest-sparkle">✨</span>
-              <span className="quest-hebrew" lang="he" dir="rtl">{currentStage.items.slice(0, 5).map((item) => item.text).join("　")}</span>
-              <p>{currentStage.description}</p>
-              <div className="child-stats"><span>⭐ {selectedChild.stars_total}</span><span>🔥 {selectedChild.streak} day streak</span><span>🌱 {progressPercent}% level grown</span></div>
-              <div className="earned-avatars"><span>Pick your garden buddy:</span>{selectedChild.unlocked_avatars.map((avatar) => <button key={avatar} onClick={() => void selectAvatar(avatar)} aria-label={`Choose ${avatar}`} className={selectedChild.avatar === avatar ? "avatar-selected" : ""}>{avatar}</button>)}</div>
-              <button className="button button-primary button-big" onClick={beginQuest}>Start my quest <span aria-hidden="true">→</span></button>
-            </div>
+            <div className="earned-avatars"><span>Pick your garden buddy:</span>{selectedChild.unlocked_avatars.map((avatar) => <button key={avatar} onClick={() => void selectAvatar(avatar)} aria-label={`Choose ${avatar}`} className={selectedChild.avatar === avatar ? "avatar-selected" : ""}>{avatar}</button>)}</div>
             <p className="mascot-line">🐸 {mascotLine}</p>
           </section>
         )}
