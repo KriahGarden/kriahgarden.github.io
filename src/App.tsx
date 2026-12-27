@@ -155,7 +155,7 @@ export default function App() {
   const [familyReviews, setFamilyReviews] = useState<Record<string, Record<string, ReviewRecord>>>({});
   const [selectedChild, setSelectedChild] = useState<ChildProfile | null>(null);
   const [reviews, setReviews] = useState<Record<string, ReviewRecord>>({});
-  const [screen, setScreen] = useState<"home" | "parent" | "child" | "play" | "summary">("home");
+  const [screen, setScreen] = useState<"home" | "parent" | "kidPicker" | "child" | "play" | "summary">("home");
   const [authMode, setAuthMode] = useState<"login" | "signup">("signup");
   const [gameQuestions, setGameQuestions] = useState<Question[]>([]);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -748,9 +748,9 @@ export default function App() {
       <header className="topbar">
         <div className="brand-button"><Brand /></div>
         <div className="topbar-actions">
-          {screen !== "parent" && <button className="quiet-link" onClick={() => setShowParentGate(true)}>🔒 Parent</button>}
+          {screen !== "parent" && <button className="quiet-link" onClick={() => setShowParentGate(true)}>🔒 Grown-ups</button>}
           <button className="quiet-link" onClick={() => void installApp()}>{installPrompt ? "Install app" : "Get the app"}</button>
-          <button className="quiet-link" onClick={() => void signOut()} disabled={busy}>Sign out</button>
+          {screen === "parent" && <button className="quiet-link" onClick={() => void signOut()} disabled={busy}>Sign out</button>}
         </div>
       </header>
 
@@ -773,6 +773,16 @@ export default function App() {
               </section>
             )}
             {showAudioHelp && <AudioHelp onClose={() => setShowAudioHelp(false)} />}
+
+            <section className="kid-play-launch">
+              <span className="big-emoji" aria-hidden="true">🎒</span>
+              <div>
+                <p className="eyebrow">Kids can play on their own</p>
+                <h2>Ready, readers?</h2>
+                <p>After a grown-up signs in, kids can pick their own name and start a quest—no parent help needed.</p>
+              </div>
+              <button className="button button-primary" onClick={() => setScreen("kidPicker")}>Choose a reader</button>
+            </section>
 
             <section className="children-section">
               <div className="section-heading"><div><p className="eyebrow">Growing together</p><h2>Your readers</h2></div><span className="count-pill">{children.length} {children.length === 1 ? "reader" : "readers"}</span></div>
@@ -806,9 +816,29 @@ export default function App() {
           </>
         )}
 
+        {screen === "kidPicker" && (
+          <section className="kid-picker">
+            <p className="eyebrow">Pick your own picture</p>
+            <h1>Who's playing?</h1>
+            <p className="lead">Tap your name to start your garden quest. You can play all by yourself!</p>
+            {children.length > 0
+              ? <div className="kid-picker-grid">
+                {children.map((child) => (
+                  <button className="kid-profile-card" key={child.id} onClick={() => void openChild(child)} disabled={busy}>
+                    <span className="kid-profile-avatar" aria-hidden="true">{child.avatar}</span>
+                    <strong>{child.name}</strong>
+                    <span className="kid-profile-action">Tap to play <span aria-hidden="true">→</span></span>
+                  </button>
+                ))}
+              </div>
+              : <p className="kid-picker-empty">No reader yet. Ask a grown-up to add your name first.</p>}
+            <button className="grownup-area-link" onClick={() => setShowParentGate(true)}>🔒 Grown-up area</button>
+          </section>
+        )}
+
         {screen === "child" && selectedChild && (
           <section className="child-home">
-            <button className="back-link" onClick={() => setShowParentGate(true)}>🔒 Parent check</button>
+            <button className="back-link" onClick={() => setScreen("kidPicker")}>← Choose another reader</button>
             <div className="child-welcome-avatar">{selectedChild.avatar}</div>
             <p className="eyebrow">Your next garden quest is ready</p>
             <h1>Hi, {selectedChild.name}!</h1>
@@ -952,7 +982,7 @@ export default function App() {
             {stageUnlocked && <p className="unlocked-note">🌈 You grew into {curriculum[selectedChild.stage].title}! Your next adventure is open.</p>}
             {newGameMode && <p className="unlocked-note">🎮 New game unlocked: {gameLabels[newGameMode]}!</p>}
             <p className="mascot-line">🐸 {mascotLine}</p>
-            <div className="summary-actions"><button className="button button-primary button-big" onClick={() => setScreen("child")}>Back to my garden</button><button className="button button-light" onClick={() => setShowParentGate(true)}>🔒 Parent area</button></div>
+            <div className="summary-actions"><button className="button button-primary button-big" onClick={() => setScreen("child")}>Back to my garden</button><button className="button button-light" onClick={() => setScreen("kidPicker")}>Choose another reader</button></div>
           </section>
         )}
       </main>

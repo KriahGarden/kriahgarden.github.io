@@ -140,6 +140,23 @@ input:focus, select:focus { border-color: #6aab7f; box-shadow: 0 0 0 3px rgba(90
 .parent-footer h3 { font: 700 1.2rem "Fraunces", Georgia, serif; }
 .parent-footer p { margin-top: 4px; color: #65756a; font-size: .85rem; }
 .big-emoji { font-size: 2.2rem; }
+.kid-play-launch { display: flex; align-items: center; gap: 18px; margin: 0 0 25px; padding: 19px 22px; border: 1px solid #dce8d4; border-radius: 20px; background: #eaf4e5; }
+.kid-play-launch > .big-emoji { flex: 0 0 auto; }
+.kid-play-launch > div { flex: 1; }
+.kid-play-launch .eyebrow { margin-bottom: 4px; }
+.kid-play-launch h2 { margin: 0 0 4px; color: var(--green-dark); font-size: 1.45rem; }
+.kid-play-launch p:last-child { margin: 0; color: #65756a; font-size: .86rem; line-height: 1.5; }
+.kid-picker { width: min(850px, 100%); margin: clamp(32px, 8vh, 85px) auto 45px; text-align: center; }
+.kid-picker h1 { margin-bottom: 10px; }
+.kid-picker > .lead { margin: 0 auto 28px; }
+.kid-picker-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 16px; }
+.kid-profile-card { min-height: 205px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; padding: 20px; border: 2px solid #dbe8d0; border-radius: 24px; background: rgba(255,253,248,.96); color: var(--green-dark); box-shadow: 0 8px 0 rgba(82,138,88,.1); transition: transform .16s ease, border-color .16s ease, background .16s ease; }
+.kid-profile-card:hover:not(:disabled), .kid-profile-card:focus-visible { transform: translateY(-3px); border-color: #83b77f; background: #f3faed; }
+.kid-profile-avatar { font-size: 4rem; line-height: 1; }
+.kid-profile-card > strong { font: 700 1.55rem "Fraunces", Georgia, serif; }
+.kid-profile-action { color: #718074; font-size: .82rem; font-weight: 800; }
+.kid-picker-empty { padding: 20px; border-radius: 16px; background: #fffdf6; color: #718074; }
+.grownup-area-link { min-height: 44px; margin: 28px auto 0; padding: 10px 15px; border: 1px solid #e8dfce; border-radius: 13px; background: rgba(255,253,248,.8); color: #68756b; font-size: .82rem; font-weight: 800; }
 .error-banner, .notice-banner { display: flex; justify-content: space-between; align-items: flex-start; gap: 15px; margin: 14px 0; padding: 13px 15px; border-radius: 12px; }
 .error-banner { color: #8d3c2b; background: #ffede6; }
 .notice-banner { color: #315d3d; background: #e8f4e5; }
@@ -282,7 +299,13 @@ input:focus, select:focus { border-color: #6aab7f; box-shadow: 0 0 0 3px rgba(90
   .voice-warning .button { margin-left: 47px; }
   .child-grid { grid-template-columns: 1fr; }
   .parent-footer { align-items: flex-start; flex-direction: column; }
+  .kid-play-launch { align-items: flex-start; flex-direction: column; }
+  .kid-play-launch .button { width: 100%; }
   .platform-grid { grid-template-columns: 1fr; }
+  .kid-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kid-profile-card { min-height: 170px; padding: 14px 8px; }
+  .kid-profile-avatar { font-size: 3.2rem; }
+  .kid-profile-card > strong { font-size: 1.2rem; }
   .garden-journey-heading { align-items: center; }
   .garden-journey-heading h2 { font-size: 1.55rem; }
   .coin-purse { min-width: 76px; padding: 9px; }
